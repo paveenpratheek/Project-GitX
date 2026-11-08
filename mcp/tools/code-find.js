@@ -651,11 +651,22 @@ const entry = (r) => r.file.split('/').pop() + ' · ' + shortName(r) + ' ' + r.f
 function resolveImport(from, spec, known) {
   if (spec.startsWith('.')) {
     const base = path.posix.join(path.posix.dirname(from), spec);
-    for (const c of [base, base + '.js', base + '.mjs', base + '.ts', base + '/index.js', base + '.py']) if (known.has(c)) return c;
+    for (const c of [base, base + '.js', base + '.mjs', base + '.ts', base + '/index.js', base + '.py', base + '/__init__.py']) if (known.has(c)) return c;
     return null;
   }
-  const py = spec.replace(/\./g, '/') + '.py';
-  return known.has(py) ? py : null;
+  const py = spec.replace(/\./g, '/');
+  for (const c of [py + '.py', py + '/__init__.py']) if (known.has(c)) return c;
+  return null;
+}
+/* A Python module path as a file path (t-8e4c881cb6): "from .sources.gitx"
+ * kept its inner dots and "from ..x" lost its climb, so neither resolved.
+ * The first leading dot is this package, each further one climbs a package,
+ * and the dots after them are folders. */
+function pythonSpec(mod) {
+  const dots = mod.match(/^\.*/)[0].length;
+  const rest = mod.slice(dots).replace(/\./g, '/');
+  if (!dots) return mod;
+  return (dots === 1 ? './' : '../'.repeat(dots - 1)) + rest;
 }
 function namesOf(clause) {
   if (!clause) return [];
@@ -687,7 +698,7 @@ export function codeGraph(repoDir) {
     info.lines.forEach((l, i) => {
       let mm, target = null, names = [];
       if ((mm = IMPORT_JS.exec(l)) || (mm = REQUIRE_JS.exec(l))) { target = resolveImport(f, mm[2], known); names = namesOf(mm[1]); }
-      else if (/\.py$/.test(f) && (mm = IMPORT_PY.exec(l))) { target = resolveImport(f, mm[1].startsWith('.') ? './' + mm[1].replace(/^\.+/, '') : mm[1], known); names = mm[2].split(',').map((s) => s.trim().split(/\s+as\s+/).pop()); }
+      else if (/\.py$/.test(f) && (mm = IMPORT_PY.exec(l))) { target = resolveImport(f, pythonSpec(mm[1]), known); names = mm[2].split('#')[0].replace(/[()\\]/g, '').split(',').map((s) => s.trim().split(/\s+as\s+/).pop()).filter(Boolean); }
       if (target && target !== f) {
         info.imports.push({ target, names, line: i + 1 });
         if (!importers.has(target)) importers.set(target, []);
