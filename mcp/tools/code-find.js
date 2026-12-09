@@ -550,6 +550,20 @@ const CONTEXT_SHOWN = 5;
 const LEARNED_EXTRA = 2;     // learned waiting thoughts shown beside the word search's, never in place of them
 const WHY_CHARS = 320;
 const cap = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…'; };
+/* A rejected idea comes with what held it back and what would bring it back,
+ * wherever the answer names it: "REJECTED" and its sentence alone left the
+ * reason one call away, and an ordinary repository's commit messages beat
+ * GitX at "why was this not done" in AutomatU's drift test (6 Dec 2026). */
+const HELD_CHARS = 240;
+export const heldOf = (rx, id) => {
+  const n = rx && rx.nodes.get(id);
+  if (!n || n.outcome !== 'rejected') return {};
+  return {
+    held_back_by: n.held && n.held.length ? n.held.slice(0, 2).map((h) => cap(h, HELD_CHARS)) : undefined,
+    revisit_if: n.revisit ? cap(n.revisit, HELD_CHARS) : undefined
+  };
+};
+const withHeld = (rx, xs) => xs.map((x) => ({ ...x, ...heldOf(rx, x.id) }));
 
 /* Shares of the regions a word may be in: a new subject is told by words in
  * at most RARE_SHARE of them (knowledge 6%, wallpaper 3%, langgraph none,
@@ -986,7 +1000,7 @@ function treeOf(cx, rx, r, terms, order, seen, { commitsShown = 2, thoughtsShown
         if (seen.thoughts.has(t.id)) return { id: t.id, see: seen.thoughts.get(t.id) };
         seen.thoughts.set(t.id, shortName(r));
         const lost = thermal ? (thermal.rejected.get(t.id) || []).slice(0, 2) : [];
-        return { id: t.id, status: statusFor(t.id), text: t.text, ...staleOf(cx.repoDir, statusFor(t.id), t.text), rejected: lost.length ? lost : undefined };
+        return { id: t.id, status: statusFor(t.id), text: t.text, ...staleOf(cx.repoDir, statusFor(t.id), t.text), ...heldOf(rx, t.id), rejected: lost.length ? withHeld(rx, lost) : undefined };
       }) : undefined,
       more_settled: ts.length > thoughtsShown ? ts.slice(thoughtsShown).map((t) => t.id).join(', ') : undefined,
       on_other_things: elsewhere ? elsewhere + ' more thought' + (elsewhere === 1 ? '' : 's') + ' it settled, not about this question' : undefined
@@ -998,14 +1012,14 @@ function treeOf(cx, rx, r, terms, order, seen, { commitsShown = 2, thoughtsShown
   for (const [c] of Object.entries(r.commits)) { const cm = cx.commits.get(c); if (cm) for (const t of cm.thoughts) settledIds.add(t.id); }
   const open = cx.waiting.filter((t) => (t.links || []).some((l) => settledIds.has(l.to)) || (t.forces || []).some((f) => (f.cites || []).some((x) => settledIds.has(x))))
     .sort((a, b) => (order.has(a.id) ? order.get(a.id) : 999) - (order.has(b.id) ? order.get(b.id) : 999))
-    .slice(0, 3).map((t) => ({ id: t.id, status: statusFor(t.id), text: cap(t.text, THOUGHT_TEXT), ...staleOf(cx.repoDir, statusFor(t.id), t.text) }));
+    .slice(0, 3).map((t) => ({ id: t.id, status: statusFor(t.id), text: cap(t.text, THOUGHT_TEXT), ...staleOf(cx.repoDir, statusFor(t.id), t.text), ...heldOf(rx, t.id) }));
   const hot = thermal ? hotCode(thermal.model, r, thermal.words, thermal.expand) : null;
   /* Older commits on these lines - where superseded and rejected ideas attached
    * to earlier versions are. Only when agents have been here: it costs a git log -L. */
   const history = hot ? historyOf(cx.repoDir, r.file, r.from, r.to, new Set(Object.keys(r.commits))).map((h) => {
     const cm = [...cx.commits.values()].find((c) => c.hash.startsWith(h.commit));
     const ts = cm ? cm.thoughts.filter((t) => !thermal.about || thermal.about(t)).slice(0, 2) : [];
-    return { ...h, settled: ts.length ? ts.map((t) => ({ id: t.id, status: statusFor(t.id), text: cap(t.text, THOUGHT_TEXT), rejected: (thermal.rejected.get(t.id) || []).slice(0, 1).length ? (thermal.rejected.get(t.id) || []).slice(0, 1) : undefined })) : undefined };
+    return { ...h, settled: ts.length ? ts.map((t) => ({ id: t.id, status: statusFor(t.id), text: cap(t.text, THOUGHT_TEXT), ...heldOf(rx, t.id), rejected: (thermal.rejected.get(t.id) || []).slice(0, 1).length ? withHeld(rx, (thermal.rejected.get(t.id) || []).slice(0, 1)) : undefined })) : undefined };
   }) : [];
   return { function: entry(r), ref: r.file + ':' + r.from, heat: hot ? hot.heat : undefined, code: full ? fullCode(r) : hot ? hot.code : linesFor(r, terms), written_by: written, open: open.length ? open : undefined, history: history.length ? history : undefined };
 }
@@ -1197,8 +1211,8 @@ export function codeFirst(repoDir, { query, carry = [], previous = [], paths = [
   /* What is decided about it and not already in a tree, best share first. */
   const decided = decidedCandidates.filter((x) => !seen.thoughts.has(x.t.id)).sort((a, b) => b.share - a.share).slice(0, DECIDED_SHOWN).map((x) => x.t);
   const contextOut = {
-    decided: decided.length ? decided.map((t) => ({ id: t.id, status: statusFor(t.id), text: t.text })) : undefined,
-    context: context.slice(0, shownCtx).map((r) => ({ id: r.id, status: statusFor(r.id), text: r.text, topic: r.topic ? (rx.topics.get(r.topic) || {}).title : undefined })),
+    decided: decided.length ? decided.map((t) => ({ id: t.id, status: statusFor(t.id), text: t.text, ...heldOf(rx, t.id) })) : undefined,
+    context: context.slice(0, shownCtx).map((r) => ({ id: r.id, status: statusFor(r.id), text: r.text, ...heldOf(rx, r.id), topic: r.topic ? (rx.topics.get(r.topic) || {}).title : undefined })),
     more_context: context.length > shownCtx ? context.length - shownCtx + ' more waiting thoughts hold these words - gitx_thought outcome or topic lists them' : undefined
   };
   const out = {

@@ -105,6 +105,8 @@ export function buildRankIndex(repoDir, { commitIndex } = {}) {
         text: t.text, created: t.created || null,
         /* What held a rejected idea back, so it is not proposed again unanswered. */
         held: (t.forces || []).filter((f) => f.direction === 'backward').map((f) => f.text),
+        /* ...and what would bring it back, from its contingent forces. */
+        revisit: (t.forces || []).map((f) => f.revisit_if).filter(Boolean)[0] || null,
         own, rest: new Set(stems(forces).filter((w) => !own.has(w))),
         /* A settled thought borrows the code its commit touched (t-dca06fa7aa);
          * a waiting one has none yet. */

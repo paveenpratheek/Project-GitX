@@ -11,9 +11,16 @@
  * (t-d89f7bd5a2). --hard asks for answers that need several records of
  * different kinds combined, in a newcomer's words, scored on recall.
  *
- *   node mcp/bench-write-set.js --name=heldout3 [--hard] [--model=claude-sonnet-5-5] [--at=HEAD]
+ * --where asks only where things are implemented - which functions,
+ * constants, request paths, selectors or ids carry a behaviour out - with the
+ * exact code names as the evidence: the kind of question an agent can often
+ * answer by grepping the feature's own name (ter-manager, 16 October,
+ * t-06de59f577), against --hard's why questions.
  *
- * Writes <repo>/.gitx/bench/<name>.json. Never reuses an id any existing set uses.
+ *   node mcp/bench-write-set.js [repo] --name=heldout3 [--hard | --where] [--model=claude-sonnet-5-5] [--at=HEAD]
+ *
+ * repo defaults to GitX itself. Writes <repo>/.gitx/bench/<name>.json. Never
+ * reuses an id any existing set in that repo uses.
  */
 
 import fs from 'node:fs';
@@ -24,12 +31,18 @@ import { fileURLToPath } from 'node:url';
 import { freeze } from './bench.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const REPO = path.join(HERE, '..');
+const REPO = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('--')) || path.join(HERE, '..'));
 const BENCH = path.join(REPO, '.gitx', 'bench');
 const argv = process.argv.slice(2);
 const eq = (name, dflt) => { const a = argv.find((x) => x.startsWith('--' + name + '=')); return a ? a.slice(name.length + 3) : dflt; };
 const NAME = eq('name', null);
 const HARD = argv.includes('--hard');
+const WHERE = argv.includes('--where');
+/* --also="<subject>": one question must be about it - a subject the owner
+ * wants covered, named without the agent working on GitX writing or reading
+ * the question or its evidence. Usage: --also="problems met while adding plugins". */
+const ALSO = eq('also', null);
+if (HARD && WHERE) { console.error('--hard or --where, not both'); process.exit(1); }
 const MODEL = eq('model', 'claude-sonnet-5-5');
 const AT = eq('at', 'HEAD');
 if (!NAME || !/^[\w-]+$/.test(NAME)) { console.error('give --name=<set name>'); process.exit(1); }
@@ -37,6 +50,7 @@ if (fs.existsSync(path.join(BENCH, NAME + '.json'))) { console.error(NAME + '.js
 
 /* Every id any existing set uses: a new set must not reuse one. */
 const used = new Set();
+fs.mkdirSync(BENCH, { recursive: true });
 for (const f of fs.readdirSync(BENCH).filter((x) => x.endsWith('.json'))) {
   let s; try { s = JSON.parse(fs.readFileSync(path.join(BENCH, f), 'utf8')); } catch (_) { continue; }
   for (const c of s.cases || []) for (const k of ['thoughts', 'commits', 'code']) for (const id of (c.expect || {})[k] || []) used.add(k === 'commits' ? String(id).slice(0, 7) : String(id));
@@ -72,11 +86,17 @@ const HARDER = [
   'Word each question the way a newcomer would ask it: describe the behaviour or the purpose instead of using the project\'s own names for its features, and put no ids, hashes, file names or function names in the question. Do not copy phrases from the record.',
   'For each question give ALL the evidence a complete answer needs: 2 to 4 items, of at least two different kinds where the question allows - thought ids, commit hashes (at least 7 characters), exact code names (a function or constant name that exists in the code).'
 ];
+const WHERE_ONLY = [
+  'Every question asks WHERE something is implemented: which functions, constants, request handlers (by their path), CSS selectors or element ids carry out a behaviour or feature of the project. Spread them over different features and both small and large ones.',
+  'Word each question the way a newcomer would ask it: describe the behaviour or what the user sees, instead of using the project\'s own names for its features, and put no ids, hashes, file names or code names in the question. Do not copy phrases from the record.',
+  'For each question give ALL the code names a complete answer must name: 3 to 6 exact names (a function, a constant, a request path such as /api/x, a CSS selector or an element id) that exist in the code - no thought ids or commit hashes.'
+];
 const WRITE = [
   'You are writing an exam about the software project in the current folder, to test how well a search tool helps newcomers understand it. Write 15 questions that a developer joining this project would genuinely ask, each answerable from the project\'s own record.',
   '', RECORD, '',
-  ...(HARD ? HARDER : EASY),
+  ...(HARD ? HARDER : WHERE ? WHERE_ONLY : EASY),
   'Spread the questions across different parts of the project: no more than 3 about the same part. Every id you give must exist - check each one.',
+  ...(ALSO ? ['One of the 15 questions must be about this, written by the same rules as the rest: ' + ALSO] : []),
   'Do not use any of these ids as evidence, they belong to other exams: ' + [...used].join(', '),
   '',
   'Reply with JSON only, no other text: {"cases": [{"id": "q<number>", "kind": "<kind>", "q": "<question>", "expect": {"thoughts": [], "commits": [], "code": []}}]}'
@@ -99,7 +119,7 @@ spec.cases.forEach((c, i) => {
   removedIds += (e.thoughts || []).length + (e.commits || []).length + (e.code || []).length - t.length - cm.length - cd.length;
   if ([...t, ...cm.map((h) => h.slice(0, 7)), ...cd].some((x) => used.has(x))) { dropped.reused_id++; return; }
   const n = t.length + cm.length + cd.length;
-  if (n < (HARD ? 2 : 1)) { dropped.too_little_evidence++; return; }
+  if (n < (HARD ? 2 : WHERE ? 3 : 1)) { dropped.too_little_evidence++; return; }
   if ([t, cm, cd].filter((x) => x.length).length >= 2) multiKind++;
   /* Ids carry no hint of the question: a slug would tell the reader what it is about. */
   kept.push({ id: NAME + '-' + String(kept.length + 1).padStart(2, '0'), kind: c.kind, q: c.q, expect: { ...(t.length ? { thoughts: t } : {}), ...(cm.length ? { commits: cm } : {}), ...(cd.length ? { code: cd } : {}) } });
@@ -118,9 +138,10 @@ console.log('rewordings for ' + reworded + ' of ' + kept.length + ' | $' + (p.co
 
 fs.writeFileSync(path.join(BENCH, NAME + '.json'), JSON.stringify({
   schema: 'gitx.bench-cases/0',
-  note: 'HELD OUT - never tune on this set, and never read it while working on GitX. Written ' + new Date().toISOString().slice(0, 10) + ' by a fresh ' + MODEL + ' agent from the record at ' + head + ' with plain file tools (no GitX)' + (HARD ? ', each answer needing several records combined, worded as a newcomer would ask - score on recall as well as a first hit' : '') + '; no id reused from the other sets; each question reworded twice (qs 2, 3) by a second fresh agent that saw only the questions. The agent working on GitX saw counts only.',
+  note: 'HELD OUT - never tune on this set, and never read it while working on GitX. Written ' + new Date().toISOString().slice(0, 10) + ' by a fresh ' + MODEL + ' agent from the record at ' + head + ' with plain file tools (no GitX)' + (HARD ? ', each answer needing several records combined, worded as a newcomer would ask - score on recall as well as a first hit' : '') + (WHERE ? ', each asking where a behaviour is implemented, with 3-6 exact code names as the answer - score on recall' : '') + '; no id reused from the other sets; each question reworded twice (qs 2, 3) by a second fresh agent that saw only the questions. The agent working on GitX saw counts only.',
   at: head,
   hard: HARD || undefined,
+  where: WHERE || undefined,
   cases: kept
 }, null, 2) + '\n');
 console.log('written .gitx/bench/' + NAME + '.json - ' + kept.length + ' questions');
