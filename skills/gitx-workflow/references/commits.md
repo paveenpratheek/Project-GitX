@@ -48,6 +48,14 @@ Every commit gets a relation trailer. A missing one breaks the chain for everyon
 1. `git log -1 --format="%(trailers)"` prints every trailer. Nothing printed means the block is not the last paragraph.
 2. The thoughts named in `GitX-Thoughts` move from the context graph (`.gitx/context/thoughts`) to the thought graph (`.gitx/thoughts`). The broker does this only for the repository it is watching, so check: `gitx_thought` with the new commit lists them. If not, see `remedies.md`.
 
+## Working on a branch in its own worktree
+
+The thoughts are git-ignored, so they live only in the main folder of the repository, not in a worktree.
+
+- **Search, read and record** with `cwd` set to the main folder. **Stage, `gitx_find_related` and commit** in the worktree.
+- **Settle by hand** from there: `node "<GitX>/mcp/tools/promote.js" "<main folder>" <commit> t-... t-...`. The broker sees the commit only once it is merged.
+- **Until the merge, `gitx_thought` by the commit finds nothing** - it reads the history of the branch the main folder is on. Check with `id` instead: `led_to` names the commit.
+
 ## Keep the trailers true
 
 A trailer points at a hash, and a settled thought points back at its commit. **Anything that gives a commit a new hash breaks both** (t-61b60ff9ed): asked about the new commit, GitX finds no thoughts, and promoting again does not help, because they are already settled.
