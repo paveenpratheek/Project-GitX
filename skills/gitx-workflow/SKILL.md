@@ -11,7 +11,7 @@ GitX keeps a project's reasoning beside its code. Three layers:
 - **Context graph** - thinking that no commit has settled yet: plans, open questions, decisions not built (`.gitx/context`).
 - **Thought graph** - thinking a commit settled, with what supported it and what lost to it (`.gitx/thoughts`).
 
-Thoughts are the owner's, private and git-ignored. Never track, commit or push them.
+Thoughts are the owner's, private and git-ignored. Never track, commit or push them in the code repository. The one place they go is the owner's own private backup, and the owner sends it: the Update backup button in GitX's Backup view. Never press it, or push a backup, for them unasked.
 
 The record is only as good as what you put in it. A future agent - or you after a compaction - finds *why* the code is the way it is only if you wrote it down when you knew.
 

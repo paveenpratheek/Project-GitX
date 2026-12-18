@@ -51,7 +51,7 @@ export function repoKey(dir) {
   return k;
 }
 
-function localAppData() {
+export function localAppData() {
   if (process.platform === 'win32' && process.env.LOCALAPPDATA) return path.join(process.env.LOCALAPPDATA, 'gitx');
   return path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'gitx');
 }

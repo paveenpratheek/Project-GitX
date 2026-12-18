@@ -354,6 +354,9 @@ function handleBrokerMessage(msg) {
       if (window.GitxMonitor) window.GitxMonitor.onEvent(msg);
       pulseMonitorNav(msg);
       break;
+    case 'BACKUP':
+      if (window.GitxBackup) window.GitxBackup.onStatus(msg.status);
+      break;
   }
 }
 
@@ -373,6 +376,7 @@ function renderAll() {
   renderAgents();
   if (window.GraphView) window.GraphView.onState(state);
   if (window.GitxMonitor) window.GitxMonitor.onState(state);
+  if (window.GitxBackup) window.GitxBackup.onState(state);
 }
 
 function renderHeaderBadge() {
@@ -480,7 +484,7 @@ function renderAgents() {
  * Visuals is graph.html - the page Ctrl+Alt+X opens over ter-manager - in a
  * frame: loaded the first time it is shown, and told to refresh each time
  * after, the way ter-manager's overlay does it. */
-const VIEWS = ['timeline', 'map', 'swarm', 'monitor', 'visuals'];
+const VIEWS = ['timeline', 'map', 'swarm', 'monitor', 'visuals', 'backup'];
 
 function showView(v) {
   if (!VIEWS.includes(v)) v = 'timeline';
@@ -506,6 +510,7 @@ function showView(v) {
   /* The map measures itself only while shown. */
   if (window.ContextMap) { if (v === 'map') window.ContextMap.show(); else window.ContextMap.hide(); }
   if (window.GitxMonitor) { if (v === 'monitor') window.GitxMonitor.show(); else window.GitxMonitor.hide(); }
+  if (window.GitxBackup && v === 'backup') window.GitxBackup.show();
 }
 
 function initViews() {
@@ -627,4 +632,5 @@ window.addEventListener('DOMContentLoaded', () => {
   if (window.ContextMap) window.ContextMap.init({ httpBase: BROKER_HTTP });
   if (window.GraphView) window.GraphView.init({ httpBase: BROKER_HTTP });
   if (window.GitxMonitor) window.GitxMonitor.init({ httpBase: BROKER_HTTP, repo: () => state.activeRepo || lastKnownRepo });
+  if (window.GitxBackup) window.GitxBackup.init({ httpBase: BROKER_HTTP });
 });

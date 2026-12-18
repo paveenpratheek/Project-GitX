@@ -15,6 +15,7 @@ import { loadTopics, loadGoal, writeGoal, suggestTopics } from './tools/topics.j
 import { ThoughtWatcher, readLog } from './tools/thought-watch.js';
 import { promotePending, describe as describePromotion } from './tools/promote.js';
 import { readPaths, markLeft } from './tools/path-recorder.js';
+import { backupStatus, linkBackup, updateBackup, BackupError } from './tools/backup.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -520,6 +521,40 @@ const server = http.createServer((req, res) => {
         send(200, view());
       });
     }).catch((err) => send(500, { ok: false, problems: [err.message] }));
+    return;
+  }
+
+  /* The Backup view (tools/backup.js, t-592ad888f2): how the active
+   * repository's .gitx stands against its private GitHub copy, and POST to
+   * choose that repository or push to it.
+   *
+   * The page names the project it is showing. The active one follows
+   * ter-manager's session, so it can change between drawing the button and
+   * pressing it, and the wrong project's thoughts must not go up. Once begun,
+   * the work keeps the folder it began with, whatever session comes next. */
+  if (req.url.split('?')[0] === '/api/backup') {
+    const send = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+    const dir = state.activeRepo, data = watcher.dataDir || null;
+    const same = (p) => path.resolve(String(p || '')).toLowerCase() === path.resolve(dir).toLowerCase();
+    const failed = (err) => {
+      if (!(err instanceof BackupError)) console.warn('[GitX Broker] Backup failed:', err.message);
+      send(err instanceof BackupError ? 409 : 500, { ok: false, repo: dir, error: err.message });
+    };
+    if (req.method !== 'POST') { backupStatus(dir, data).then((v) => send(200, v)).catch(failed); return; }
+    let raw = '';
+    req.on('data', (c) => { raw += c; if (raw.length > 4096) req.destroy(); });
+    req.on('end', async () => {
+      let p; try { p = JSON.parse(raw || '{}'); } catch (_) { return send(400, { ok: false, error: 'the body is not JSON' }); }
+      if (!same(p.repo)) return send(409, { ok: false, error: 'The project changed while you were here. Look again and press once more.' });
+      try {
+        if (p.action === 'link') await linkBackup(dir, data, p.full_name);
+        else if (p.action === 'update') await updateBackup(dir, data);
+        else return send(400, { ok: false, error: 'action is link or update' });
+        const view = await backupStatus(dir, data);
+        broadcast({ type: 'BACKUP', status: view });
+        send(200, view);
+      } catch (err) { failed(err); }
+    });
     return;
   }
 

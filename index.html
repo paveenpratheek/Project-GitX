@@ -77,6 +77,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="17" r="2"/><circle cx="12" cy="7" r="2"/><circle cx="19" cy="14" r="2"/><path d="M6.4 15.4 10.6 8.6M13.7 8.2l3.7 4.3"/><path d="M3 21h18"/></svg>
         <span class="gitx-nav-label">Visuals</span>
       </button>
+      <button type="button" class="gitx-nav-item" data-view="backup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1 .5 9"/><path d="M12 20v-8M8.8 14.8 12 11.6l3.2 3.2"/></svg>
+        <span class="gitx-nav-label">Backup</span>
+        <span class="gitx-nav-count bk-count" id="nav-backup-count" hidden></span>
+      </button>
     </nav>
 
     <!-- Context Map: the context graph as a network, and the goal that decides
@@ -160,6 +165,14 @@
             <div class="cm-glass mon-tip" id="mon-tip" hidden></div>
           </div>
         </div>
+      </section>
+    </div>
+
+    <!-- Backup: this project's .gitx against its private GitHub copy, and the
+         button that updates it. js/backup.js. -->
+    <div class="gitx-view gitx-view-backup" data-view="backup" hidden>
+      <section class="panel">
+        <div class="bk-scroll" id="backup-body" aria-live="polite"></div>
       </section>
     </div>
 
@@ -270,6 +283,7 @@
   <script src="js/context-map.js"></script>
   <script src="js/monitor.js"></script>
   <script src="js/graph-view.js"></script>
+  <script src="js/backup.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
