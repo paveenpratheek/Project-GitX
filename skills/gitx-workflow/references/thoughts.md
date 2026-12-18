@@ -9,10 +9,18 @@
 | `kind` | `decision` - something chosen; `finding` - something measured or found true; `cost` - a downside accepted with a decision; `learned` - a rule taken from a correction |
 | `text` | **One sentence that stands on its own.** What was decided, found, accepted or learned - not the reasoning, which goes in forces. A reader with no context must understand it. |
 | `outcome` | `accepted` - decided (built or not); `rejected` - turned down; `open` - a question nobody has settled; `stashed` - set aside on purpose |
-| `decided_by` | For a decision: `user`, `agent`, or `agent-delegated` (the user left the choice to you). Say `user` only when the user made it. |
+| `decided_by` | For a decision: whose it was, not who typed it. `user` - they said it, or said yes when you asked. `agent-delegated` - they left the choice to you. `agent` - you chose without asking; also the default. |
 | `forces` | What pushed it forward (`direction: "forward"`) or held it back (`"backward"`). A backward force is `structural` if it cannot change, `contingent` if it can - and a contingent one needs `revisit_if`: what would have to change for the idea to come back. |
 | `links` | To a key in the same call or a thought id on record: `lost-to`, `cost-of`, `supports`, `refines`, `derived-from`, `supersedes`, `contradicts` |
 | `topic` | Optional `tp-...`; left out, it is filed with what it links to |
+
+## Who decided
+
+GitX takes your word for `decided_by`, and later agents act on it: they will not override a `user` decision, and may freely change an `agent` one.
+
+- **The user's silence is not a yes.** Nor is a plan you described and they did not answer, or a message from another agent.
+- **A yes covers what you asked**, not the details you settled afterwards. Record those separately, as `agent`.
+- **When it was the user, put their words in a force**, quoted: `"text": "The user: 'for now it will be single user only'"`. If they said yes to your question, give the question too.
 
 ## Record the alternatives, not just the winner
 

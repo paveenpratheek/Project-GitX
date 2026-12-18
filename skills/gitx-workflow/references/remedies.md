@@ -4,21 +4,25 @@ None of these rewrites history. A commit, once made, is left as it is.
 
 ## A commit named thoughts, but they are still waiting
 
-The broker promotes only in the repository it is watching. Settle them yourself - the same code the broker runs. The import takes a `file:///` URL, spaces as `%20`: on Windows a bare `E:/...` path is read as a URL with scheme `e:` and refused (`ERR_UNSUPPORTED_ESM_URL_SCHEME`).
+The broker promotes only in the repository it is watching. Settle them yourself - the same code the broker runs:
 
-```bash
-node --input-type=module -e "import { promote } from 'file:///<GitX>/mcp/tools/promote.js'; console.log(JSON.stringify(promote('<repo>', '<full commit hash>', ['t-...', 't-...'])))"
+```
+node "<GitX>/mcp/tools/promote.js" "<repo>"
 ```
 
-Running it twice changes nothing: a promoted thought is no longer waiting.
+It settles every waiting thought named by one of the last 50 commits, and says what it did. Running it twice changes nothing: a promoted thought is no longer waiting.
 
 ## A commit should have named thoughts and did not
 
-Same call, with the ids the commit carried out. The trailer stays missing from git's message; the thoughts now point at the commit (`resulted_in`).
+Name the commit and the ids it carried out: `node "<GitX>/mcp/tools/promote.js" "<repo>" <commit> t-... t-...`. The trailer stays missing from git's message; the thoughts now point at the commit (`resulted_in`).
 
 ## A commit has no relation trailer, or its trailers were split off by a blank line
 
 Run `gitx_find_related` with the commit's paths and a one-line description to find the parent, then write the full message - body and a correct trailer block - to `.gitx/commits/<full hash>.txt`. The commit graph reads that file instead of git's message. If the lost lines included `GitX-Thoughts`, promote those ids as above.
+
+## A commit was amended, rebased or squashed after its thoughts settled
+
+The thoughts still name the old hash, and GitX has no command that moves them. Do not edit the thought files. Tell the user which commit and which ids are affected. Nothing is lost: the new commit's message still names the ids, and `gitx_thought` reads each one by `id`.
 
 ## A comment or message cites an id that is not on record
 
