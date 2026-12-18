@@ -57,6 +57,9 @@ Thought  decisions, findings, costs and rules, with their reasons and links
   edited and cited (`mcp/hook.js`, for Claude Code and Antigravity), and a
   later agent asking something alike starts nearer the answer. Agents can mark
   where an answer was (`gitx_mark`) so the next one starts there.
+- **The record has a private backup.** Thoughts are git-ignored, so they live on
+  one PC. The Backup view pushes a project's whole `.gitx` to a private GitHub
+  repository when you press the button, and refuses a public one.
 - **A repository without a record is built up as agents work.** On a
   repository never recorded the GitX way, `gitx_investigate` says so, and the
   agent builds the record as it goes: what its CLAUDE.md, AGENTS.md and README
