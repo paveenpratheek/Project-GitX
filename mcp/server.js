@@ -23,6 +23,7 @@ import { expandRegion, findText, warm } from './tools/code-find.js';
 import { newSessions, askPooled, prefetch } from './tools/session-pool.js';
 import { askSubjects } from './tools/ask-subjects.js';
 import { instructionsFor } from './lens/subjects.js';
+import { workflowInstructions } from './instructions.js';
 import { lensModel } from './lens/lens.js';
 import { commitCode } from './tools/commit-code.js';
 /* The path taken for each prompt (t-50e40ce534): what GitX did with an agent's
@@ -333,7 +334,7 @@ const TOOLS = [
         root: { type: 'string', description: 'Name of the NEW feature this commit starts, when no earlier commit is what it continues. Give this OR builds_on. Written as GitX-Root: <name>; later commits in the feature build on this one.' },
         root_confirmed: { type: 'boolean', description: 'Pass true only after a root attempt came back needs_confirmation and none of its candidates is what this continues.' },
         relates_to: { type: 'array', items: { type: 'string' }, description: 'Optional: commits that are related but are not what this builds on - e.g. the feature a new feature sits inside. Written as GitX-Relates-To.' },
-        thoughts: { type: 'array', items: { type: 'string' }, description: 'Optional: ids of the decisions and costs this commit carries out, waiting in the context graph (gitx_thought with outcome accepted lists them). Written as GitX-Thoughts; on commit they move to the thought graph with this commit as their result, and the evidence, alternatives and costs that made them happen come with them.' }
+        thoughts: { type: 'array', items: { type: 'string' }, description: 'Ids of the decisions and costs this commit carries out - leave out only when it carries out none - waiting in the context graph (gitx_thought with outcome accepted lists them). Written as GitX-Thoughts; on commit they move to the thought graph with this commit as their result, and the evidence, alternatives and costs that made them happen come with them.' }
       },
       required: ['cwd', 'type', 'subject', 'why']
     }
@@ -377,7 +378,7 @@ const TOOLS = [
    * files read into marks, and how to work (tools/marks.js). */
   {
     name: 'gitx_investigate',
-    description: 'Start here on a repository: says whether it is GitX-ready (commits with reasoning, linked thoughts and topics - then use gitx_search, nothing to mark), and whether it has a GitX map (GitX.md: where to start, not the answer). If it is not ready, you build its record as you work: the statements its CLAUDE.md, .claude/, AGENTS.md, .agent/ and README make about specific code become marks on that code, your next answer is read as your notes, and marked_so_far says what earlier agents marked and what nobody has. Read with gitx_search either way.',
+    description: 'For a repository whose record is missing or thin: says whether it is GitX-ready (commits with reasoning, linked thoughts and topics - then use gitx_search, nothing to mark), and whether it has a GitX map (GitX.md: where to start, not the answer). If it is not ready, you build its record as you work: the statements its CLAUDE.md, .claude/, AGENTS.md, .agent/ and README make about specific code become marks on that code, your next answer is read as your notes, and marked_so_far says what earlier agents marked and what nobody has. Read with gitx_search either way.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -412,7 +413,7 @@ const TOOLS = [
    * large one, so an agent pays only for the depth its question needs. */
   {
     name: 'gitx_graph_map',
-    description: 'START HERE when you are new to a project and need to get on track with the agents already working on it. Returns the whole project as a map: every line of work (root) with how it started and its latest commits, the threads (areas of code that change together) and how they connect. Read it once, then drill in with gitx_graph_area, gitx_graph_chain and gitx_graph_commit. Uses fuller messages from .gitx/commits/ where they exist, git otherwise. This is navigation, not search: to find what YOUR change relates to, use gitx_find_related.',
+    description: 'The layout of a project you do not know yet, after gitx_thought_catch_up. Returns the whole project as a map: every line of work (root) with how it started and its latest commits, the threads (areas of code that change together) and how they connect. Read it once, then drill in with gitx_graph_area, gitx_graph_chain and gitx_graph_commit. Uses fuller messages from .gitx/commits/ where they exist, git otherwise. This is navigation, not search: to find what YOUR change relates to, use gitx_find_related.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -448,7 +449,7 @@ const TOOLS = [
   },
   {
     name: 'gitx_graph_commit',
-    description: 'One commit in full: its whole message (and the original git subject if a fuller message was written later), what it builds on and what was built on it, its line of work and thread, and the exact files and code regions it changed. Pass code: true to go down to the code itself - the lines it added and removed, exactly as git has them, under each region - with region to read one region, file or folder whole, and today: true for where each region\'s declaration is now. Read those regions before describing how something works today.',
+    description: 'One commit\'s message and code - for the decisions behind it, who made them and what was turned down, ask gitx_thought with commit. Gives its whole message (and the original git subject if a fuller message was written later), what it builds on and what was built on it, its line of work and thread, and the exact files and code regions it changed. Pass code: true to go down to the code itself - the lines it added and removed, exactly as git has them, under each region - with region to read one region, file or folder whole, and today: true for where each region\'s declaration is now. Read those regions before describing how something works today.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -467,7 +468,7 @@ const TOOLS = [
    * their clone. Writing them is a later, separate set of tools. */
   {
     name: 'gitx_thought_catch_up',
-    description: 'Call this at the START of a session in a repository, before changing anything, to pick up where the last agent or session left off. Returns: thinking recorded since the last commit (what was in progress), what the recent commits decided and turned down, where the newest reasoning is if the recent commits have none, a one-line count of the thinking waiting in the context graph (search it with gitx_search), questions still open, turned-down ideas that can come back and under what condition, ideas stashed for later, and rules learned from past corrections - which you should follow. Every empty answer says so explicitly: "no thinking on record" is a fact, not a failure. Pass since (a commit hash) to catch up on everything after a commit you already know.',
+    description: 'START HERE: call this first in every session in a repository, before changing anything, to pick up where the last agent or session left off. Returns: thinking recorded since the last commit (what was in progress), what the recent commits decided and turned down, where the newest reasoning is if the recent commits have none, a one-line count of the thinking waiting in the context graph (search it with gitx_search), questions still open, turned-down ideas that can come back and under what condition, ideas stashed for later, and rules learned from past corrections - which you should follow. Every empty answer says so explicitly: "no thinking on record" is a fact, not a failure. Pass since (a commit hash) to catch up on everything after a commit you already know.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -550,7 +551,7 @@ const TOOLS = [
               kind: { type: 'string', enum: ['decision', 'finding', 'cost', 'learned'] },
               text: { type: 'string', description: 'One sentence that stands on its own: what was decided, found, accepted as a cost, or learned. The reasoning goes in forces.' },
               outcome: { type: 'string', enum: ['accepted', 'rejected', 'open', 'stashed'], description: '"accepted" for a decision made (built or not), "rejected" for an alternative turned down, "open" for a question nobody has settled, "stashed" for an idea set aside on purpose.' },
-              decided_by: { type: 'string', enum: ['user', 'agent', 'agent-delegated'], description: 'For a decision: who made it. Defaults to agent.' },
+              decided_by: { type: 'string', enum: ['user', 'agent', 'agent-delegated'], description: 'For a decision: whose it was, not who typed it. user only when the user said it, or said yes to it when you asked; agent-delegated when the user left the choice to you; agent when you chose without asking. Defaults to agent. A later agent will not override a user decision, so a wrong user here misleads it.' },
               topic: { type: 'string', description: 'The topic (tp-...) the thought is about. Leave it out and it is filed under the topic most of what it links to is in.' },
               forces: {
                 type: 'array',
@@ -617,7 +618,7 @@ const V31 = process.env.GITX_V31 === '1';
 if (V31) {
   const rel = TOOLS.find((t) => t.name === 'gitx_search');
   const p = rel.inputSchema.properties;
-  p.query.description = 'The subject in your own words - a feature, a concept, an area ("path knowledge", "the 4th Dimension"). Say what you want back with lens, include and effort instead of in the question.';
+  p.query.description = 'The subject in your own words - a feature, a concept, an area ("path knowledge", "the 4th Dimension"). Not the user\'s prompt: take one subject from it. Say what you want back with lens, include and effort instead of in the question - a question that asks why is answered with reasons and no code map, so for both give lens ["why","where"].';
   p.lens = { type: 'array', items: { type: 'string', enum: ['what', 'how', 'where', 'when', 'why'] }, description: 'What you want back, one or several in one call: what - its parts, what each is, one or two of every kind of thinking in each, its main code by name; how - code lines, the commits that wrote them and why, the rules, constraints and rejected ideas on that code; where - files and functions only; when - commits in order with their reasons, open questions as raised; why - decisions with reasons and evidence, rejected ideas and what held them back, constraints, rules, open questions, findings.' };
   p.include = { type: 'array', items: { type: 'string', enum: ['decided', 'rejected', 'constraint', 'rule', 'open', 'finding', 'commits', 'code'] }, description: 'Kinds to give in full beside the lens, kept to the subject - ask here for the rejected ideas, open questions or constraints you would otherwise list in another call.' };
   p.topics = { type: 'array', items: { type: 'string' }, description: 'Topic ids (tp-...) to keep to; with no query they are the subject.' };
@@ -1589,11 +1590,11 @@ rl.on('line', async (line) => {
 
     if (method === 'initialize') {
       paths.start(params && params.clientInfo, { id: AGENT_ID, name: AGENT_NAME, model: AGENT_MODEL });
-      /* What the agent reads before any tool is loaded: with subjects, what
-       * GitX is for and the subjects there are (t-1f7b592df4: the server sent
-       * nothing, and nothing pointed an agent to GitX). */
-      let instructions;
-      if (SUBJECTS) { try { instructions = instructionsFor(lensModel(ROOT_DIR)); } catch (_) { instructions = undefined; } }
+      /* What the agent reads before any tool is loaded: its role and the
+       * workflow (t-458d1860ad), then, with subjects, the subjects there are
+       * - last, since a client that cuts instructions cuts from the end. */
+      let instructions = workflowInstructions(path.join(path.dirname(__filename), '..'), { subjects: SUBJECTS, v31: V31 });
+      if (SUBJECTS) { try { instructions += '\n\n' + instructionsFor(lensModel(ROOT_DIR)); } catch (_) { /* the workflow alone */ } }
       sendResponse({
         jsonrpc: '2.0',
         id,
@@ -1601,7 +1602,7 @@ rl.on('line', async (line) => {
           protocolVersion: '2024-11-05',
           capabilities: { tools: {} },
           serverInfo: { name: 'gitx-mcp-server', version: '1.0.0' },
-          ...(instructions ? { instructions } : {})
+          instructions
         }
       });
       return;

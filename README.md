@@ -80,6 +80,10 @@ GitX is one MCP server (`mcp/server.js`, Node) with 16 tools:
 | Recording | `gitx_thought_record`, `gitx_commit_chronicle` (a commit with its links), `gitx_mark` |
 | Several agents at once | `gitx_create_issue_with_branch` (a task with its own branch and worktree), `gitx_get_assigned_task`, `gitx_get_swarm_status` |
 
+The server tells each agent its role and the workflow when it connects; the detail is the skill in
+`skills/gitx-workflow`. An agent with no MCP connection runs the same tools from the command line:
+`node mcp/call.js gitx_search query="backup view" lens=why,where`.
+
 With `GITX_SUBJECTS=1`, `gitx_search` takes subjects instead of a question and a 17th tool, `gitx_find`, does exact
 lookups of a name or a value.
 
